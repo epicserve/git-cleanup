@@ -73,7 +73,9 @@ def build_parser() -> argparse.ArgumentParser:
             "or 6m/1y); column=value substring match (branch, author, issue, status; "
             "!= excludes); '|' ORs alternatives inside one text term (author=sam|chris, "
             "or bare sam|chris); an empty value tests whether the column is set at all "
-            "('status=' for no status, 'status!=' for any). Quote specs containing >, !, "
+            "('status=' for no status, 'status!=' for any); action=X matches the marked "
+            "action exactly (keep, delete, delete-local, archive; action=delete|archive, "
+            "action!=keep) — only meaningful in the interactive UI, where marks exist. Quote specs containing >, !, "
             "or | (e.g. --filter 'mine,merged=true,author=sam|chris'); "
             "default: your last-used filter in this repo"
         ),

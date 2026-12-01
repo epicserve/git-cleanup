@@ -197,6 +197,23 @@ async def test_filter_keeps_hidden_marks():
         assert app.actions["zz-theirs"] is Action.DELETE  # mark survives
 
 
+async def test_filter_by_marked_action():
+    app = make_app()
+    async with app.run_test() as pilot:
+        await pilot.press("down", "down", "down", "down")  # zz-theirs
+        await pilot.press("d")
+        assert app.actions["zz-theirs"] is Action.DELETE
+
+        await pilot.press("slash")
+        spec_input = app.query_one("#spec-input", SpecInput)
+        spec_input.value = "action=delete"
+        await pilot.press("enter")
+
+        # abc-1-merged is pre-marked delete (mine + merged); zz-theirs by hand
+        assert [b.name for b in app._visible] == ["abc-1-merged", "zz-theirs"]
+        assert app.query_one("#branch-table", DataTable).row_count == 2
+
+
 async def test_sort_reorders():
     app = make_app()
     async with app.run_test() as pilot:
