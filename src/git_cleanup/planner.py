@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from git_cleanup.gitops import RawRef, RawStash, RawWorktree
@@ -141,7 +141,9 @@ _TEXT_COLUMNS = ("branch", "author", "issue", "status")
 _AGE_TERM_RE = re.compile(r"^age(>=|<=|>|<)(\d+)([dmy]?)$")
 _AGE_UNIT_DAYS = {"": 1, "d": 1, "m": 30, "y": 365}
 
-type FilterTerm = tuple  # ("bool", name, want) | ("age", op, days) | ("text", col, needle, want)
+_ACTION_VALUES = tuple(a.value for a in Action)
+
+type FilterTerm = tuple  # ("bool", name, want) | ("age", op, days) | ("text", col, needle, want) | ("action", values, want)
 
 
 def _text_alternatives(needle: str) -> tuple[str, ...]:
@@ -163,6 +165,8 @@ def parse_filter(spec: str) -> list[FilterTerm]:
       branch=X, author=X, issue=X, status=X   (case-insensitive substring; != excludes)
       X|Y inside a text needle                (OR: author=sam|chris, or bare sam|chris)
       status= / status!=                      (empty value: column is unset / is set)
+      action=delete / action!=keep            (the marked action, exact match: keep, delete,
+                                              delete-local, archive; X|Y ORs, action=delete|archive)
       anything else                           (substring match across all text columns)
     """
     terms: list[FilterTerm] = []
@@ -185,6 +189,16 @@ def parse_filter(spec: str) -> list[FilterTerm]:
             want = not col.endswith("!")
             col = col.rstrip("!").strip().lower()
             value = needle.strip()
+            if col == "action":
+                values = tuple(v.lower() for v in _text_alternatives(value))
+                unknown = [v for v in values if v not in _ACTION_VALUES]
+                if not values or unknown:
+                    raise ValueError(
+                        f"bad filter term {raw!r} (action takes one or more of: "
+                        f"{', '.join(_ACTION_VALUES)}, joined with |)"
+                    )
+                terms.append(("action", values, want))
+                continue
             if col in _BOOL_COLUMNS:
                 flag = _BOOL_VALUES.get(value.lower())
                 if flag is None:
@@ -215,8 +229,18 @@ def parse_filter(spec: str) -> list[FilterTerm]:
     return terms
 
 
-def _matches(b: BranchInfo, term: FilterTerm, my_email: str) -> bool:
+def _matches(
+    b: BranchInfo,
+    term: FilterTerm,
+    my_email: str,
+    actions: Mapping[str, Action] | None = None,
+) -> bool:
     match term:
+        case ("action", values, want):
+            # Exact match, not substring: "delete" must not match "delete-local".
+            # Branches with no entry (protected, or no marks at all) count as keep.
+            current = (actions or {}).get(b.name, Action.KEEP)
+            return (current.value in values) == want
         case ("bool", name, want):
             value = {
                 "mine": b.is_mine(my_email),
@@ -257,8 +281,11 @@ def filter_branches(
     branches: Iterable[BranchInfo],
     terms: Sequence[FilterTerm],
     my_email: str,
+    actions: Mapping[str, Action] | None = None,
 ) -> list[BranchInfo]:
-    return [b for b in branches if all(_matches(b, t, my_email) for t in terms)]
+    """AND all terms. `actions` is the current branch-name -> Action marking
+    (the TUI's); without it every branch counts as keep."""
+    return [b for b in branches if all(_matches(b, t, my_email, actions) for t in terms)]
 
 
 def build_worktrees(

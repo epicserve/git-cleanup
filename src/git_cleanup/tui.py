@@ -632,7 +632,10 @@ class CleanupApp(App[Outcome | None]):
         result = list(branches)
         if self._filter_spec:
             result = planner.filter_branches(
-                result, planner.parse_filter(self._filter_spec), self._my_email
+                result,
+                planner.parse_filter(self._filter_spec),
+                self._my_email,
+                self.actions,
             )
         return planner.sort_branches(result, self._sort_fields)
 
@@ -1277,7 +1280,7 @@ class CleanupApp(App[Outcome | None]):
             "filter",
             self._filter_spec,
             # kept under 80 chars so it survives on a narrow terminal
-            "filter: mine,merged=true,!local, author=sam|chris; blank clears",
+            "filter: mine,merged=true,action=delete,author=sam|chris; blank clears",
         )
 
     def action_open_sort(self) -> None:

@@ -200,10 +200,49 @@ def test_parse_filter():
     assert planner.parse_filter("!wip") == [("text", "any", "wip", False)]
 
 
-@pytest.mark.parametrize("bad", ["age>abc", "nope=x", "nope=", "!"])
+def test_parse_filter_action():
+    assert planner.parse_filter("action=delete") == [("action", ("delete",), True)]
+    assert planner.parse_filter("action!=keep") == [("action", ("keep",), False)]
+    assert planner.parse_filter("action=Delete|archive") == [
+        ("action", ("delete", "archive"), True)
+    ]
+    assert planner.parse_filter("action=delete-local") == [("action", ("delete-local",), True)]
+
+
+@pytest.mark.parametrize("bad", ["age>abc", "nope=x", "nope=", "!", "action=", "action=nuke"])
 def test_parse_filter_rejects_bad_terms(bad: str):
     with pytest.raises(ValueError):
         planner.parse_filter(bad)
+
+
+def test_filter_branches_by_action():
+    branches = make_branches()
+    first, second, third = (b.name for b in branches[:3])
+    actions = {
+        first: Action.DELETE,
+        second: Action.DELETE_LOCAL,
+        third: Action.ARCHIVE,
+    }
+
+    def names(spec, marks=actions):
+        terms = planner.parse_filter(spec)
+        return [b.name for b in planner.filter_branches(branches, terms, ME, marks)]
+
+    # exact match: delete must not pull in delete-local
+    assert names("action=delete") == [first]
+    assert names("action=delete-local") == [second]
+    assert names("action=delete|archive") == [first, third]
+    # unmarked (or absent from the mapping) means keep
+    assert first not in names("action=keep")
+    assert len(names("action=keep")) == len(branches) - 3
+    assert names("action!=keep") == [first, second, third]
+    # combines with other terms (AND)
+    assert names("action!=keep,merged=false") == [
+        b.name for b in branches if b.name in actions and not b.merged
+    ]
+    # no marks at all (non-interactive): everything is keep
+    assert names("action=keep", marks=None) == [b.name for b in branches]
+    assert names("action=delete", marks=None) == []
 
 
 def test_filter_branches():
