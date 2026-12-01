@@ -5,13 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-01
 
 ### Added
 
 - Filter by marked action: `action=delete`, `action!=keep`, `action=delete|archive`
   (values: `keep`, `delete`, `delete-local`, `archive`; exact match). Handy for
   reviewing everything you've marked before confirming.
+
+### Changed
+
+- When [Worktrunk](https://worktrunk.dev) (`wt`) is on your `PATH`, worktrees are
+  removed with `wt remove --no-delete-branch --foreground`, so the repo's
+  `pre-remove` hooks run first. A failed or unapproved hook leaves the worktree in
+  place instead of falling back to plain git. Branches are still never deleted.
 
 ## [0.3.0] - 2026-08-27
 
@@ -69,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration via `~/.config/git-cleanup/config.toml` with per-repository
   overrides and `JIRA_URL` / `JIRA_EMAIL` / `JIRA_API_TOKEN` environment variables.
 
+[0.3.1]: https://github.com/epicserve/git-cleanup/releases/tag/v0.3.1
 [0.3.0]: https://github.com/epicserve/git-cleanup/releases/tag/v0.3.0
 [0.2.0]: https://github.com/epicserve/git-cleanup/releases/tag/v0.2.0
 [0.1.1]: https://github.com/epicserve/git-cleanup/releases/tag/v0.1.1
